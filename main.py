@@ -187,201 +187,161 @@ def openAI_rewrite(df):
                 msg += chunk.text
         ret.append(msg)
 
-    with open('rewritten_OPENAI1.json', 'w', encoding='utf-8') as f:
+    with open('rewritten_OPENAI.json', 'w', encoding='utf-8') as f:
         json.dump(ret, f, ensure_ascii=False, indent=2)
  
-def loadJSON():
-    p = pathlib.Path('./法規及案例 Vector Stores/食品安全衛生管理法.json')
-    with p.open('r', encoding='utf-8') as f:
-        data = json.load(f)
-    laws = []
+
+def loadJSON(base_dir: str = './法規及案例 Vector Stores') -> List[Document]:
+    base_path = pathlib.Path(base_dir)
+    laws: List[Document] = []
+    good_examples: List[Document] = []
+    bad_examples: List[Document] = []
+
+    def read_json(filename: str):
+        path = base_path / filename
+        with path.open('r', encoding='utf-8') as f:
+            return json.load(f)
+
+    def append_doc(target: List[Document], content: str, **metadata):
+        target.append(
+            Document(
+                page_content=str(content).strip(),
+                metadata=metadata,
+            )
+        )
+
+    data = read_json('食品安全衛生管理法.json')
     for law_name, articles in data.items():
         for article_no, items in articles.items():
             for item in items:
-                laws.append(
-                        Document(
-                            page_content=f'{law_name}: {item["內容"]}',
-                            metadata={
-                                "law": law_name,
-                                "article": article_no,
-                            }
-                        )
+                append_doc(
+                    laws,
+                    f'{law_name}: {item["內容"]}',
+                    law=law_name,
+                    article=article_no,
+                    source_file='食品安全衛生管理法.json',
                 )
-    #print(laws)
-    p = pathlib.Path('./法規及案例 Vector Stores/食品藥品健康食品得使用詞句補充案例.json')
-    good_examples = []
-    with p.open('r', encoding='utf-8') as f:
-        data = json.load(f)
-    title = data['title']
 
+    data = read_json('食品藥品健康食品得使用詞句補充案例.json')
+    title = data['title']
     for case in data['cases']:
-        good_examples.append(
-                Document(
-                page_content=f'{title}: {case["content"]}',
-                metadata={
-                "ID": case["ID"],
-                }
-            )
+        append_doc(
+            good_examples,
+            f'{title}: {case["content"]}',
+            ID=case['ID'],
+            source_file='食品藥品健康食品得使用詞句補充案例.json',
         )
-    #print(good_examples)
 
-    p = pathlib.Path('./法規及案例 Vector Stores/衛生福利部暨臺北市政府衛生局食品廣告例句209.json')
-    bad_examples = []
-    with p.open('r', encoding='utf-8') as f:
-        data = json.load(f)
+    data = read_json('衛生福利部暨臺北市政府衛生局食品廣告例句209.json')
     prefix = 'advertisement_violation_cases'
-
-    for vioname, viocases in data.items():
-        for case in viocases['cases']:
-            bad_examples.append(
-                Document(
-                    page_content=f'{prefix}:{case["ad_content"]}:"violation_type":{case["violation_type"]}',
-                    metadata={
-                    "ID": case["id"],
-                    }
-                )
+    for _, violation_group in data.items():
+        for case in violation_group['cases']:
+            append_doc(
+                bad_examples,
+                f'{prefix}:{case["ad_content"]}:"violation_type":{case["violation_type"]}',
+                ID=case['id'],
+                source_file='衛生福利部暨臺北市政府衛生局食品廣告例句209.json',
             )
-    p = pathlib.Path('./法規及案例 Vector Stores/衛生福利部暨臺北市政府衛生局健康食品廣告例句83.json')
-    with p.open('r', encoding='utf-8') as f:
-        data = json.load(f)
+
+    data = read_json('衛生福利部暨臺北市政府衛生局健康食品廣告例句83.json')
     prefix = 'health_food_violations'
-
-    for vioname, viocases in data.items():
-        for case in viocases['cases']:
-            bad_examples.append(
-                Document(
-                    page_content=f'{prefix}:{case["ad_content"]}:"violation_type":{case["violation_type"]}',
-                    metadata={
-                    "ID": case["ID"],
-                    }
-                )
+    for _, violation_group in data.items():
+        for case in violation_group['cases']:
+            append_doc(
+                bad_examples,
+                f'{prefix}:{case["ad_content"]}:"violation_type":{case["violation_type"]}',
+                ID=case['ID'],
+                source_file='衛生福利部暨臺北市政府衛生局健康食品廣告例句83.json',
             )
 
-    p = pathlib.Path('./法規及案例 Vector Stores/食品及相關產品標示宣傳廣告涉及不實誇張易生誤解或醫療效能認定準則-可用詞句.json')
-    with p.open('r', encoding='utf-8') as f:
-        data = json.load(f)
+    data = read_json('食品及相關產品標示宣傳廣告涉及不實誇張易生誤解或醫療效能認定準則-可用詞句.json')
     title = data['title']
-
     for category in data['categories']:
-        if "subcategories" in category:
-            for subcat in category["subcategories"]:
-                for case in subcat["cases"]:
-                    good_examples.append(
-                        Document(
-                            page_content=f'{title}:{case["ad_content"]}:"description":{case["description"]}',
-                            metadata={
-                            "ID": case["ID"],
-                            }
-                        )
+        if 'subcategories' in category:
+            for subcategory in category['subcategories']:
+                for case in subcategory['cases']:
+                    append_doc(
+                        good_examples,
+                        f'{title}:{case["ad_content"]}:"description":{case["description"]}',
+                        ID=case['ID'],
+                        source_file='食品及相關產品標示宣傳廣告涉及不實誇張易生誤解或醫療效能認定準則-可用詞句.json',
                     )
-
         else:
             for case in category['cases']:
-                good_examples.append(
-                    Document(
-                        page_content=f'{title}:{case["ad_content"]}:"description":{case["description"]}',
-                        metadata={
-                        "ID": case["ID"],
-                        }
-                    )
+                append_doc(
+                    good_examples,
+                    f'{title}:{case["ad_content"]}:"description":{case["description"]}',
+                    ID=case['ID'],
+                    source_file='食品及相關產品標示宣傳廣告涉及不實誇張易生誤解或醫療效能認定準則-可用詞句.json',
                 )
 
-    p = pathlib.Path('./法規及案例 Vector Stores/食品、化粧品、藥物、醫療器材相關法規彙編.json')
-    with p.open('r', encoding='utf-8') as f:
-        data = json.load(f)
+    data = read_json('食品、化粧品、藥物、醫療器材相關法規彙編.json')
     for category in data['categories']:
-        law = category['category']
+        law_name = category['category']
         for case in category['cases']:
-            laws.append(
-                Document(
-                    page_content=case["ID"] + case["content"],
-                    metadata={
-                        "ID": case["ID"],
-                        "law": law,
-                    }
-                    )
+            append_doc(
+                laws,
+                f'{case["ID"]}{case["content"]}',
+                ID=case['ID'],
+                law=law_name,
+                source_file='食品、化粧品、藥物、醫療器材相關法規彙編.json',
             )
 
-
-    p = pathlib.Path('./法規及案例 Vector Stores/化粧品衛生管理法.json')
-    with p.open('r', encoding='utf-8') as f:
-        data = json.load(f)
-    law = data['category']
+    data = read_json('化粧品衛生管理法.json')
+    law_name = data['category']
     for case in data['cases']:
-        laws.append(
-            Document(
-                page_content=case["ID"] + case["content"],
-                metadata={
-                    "ID": case["ID"],
-                    "law": law,
-                }
-                )
+        append_doc(
+            laws,
+            f'{case["ID"]}{case["content"]}',
+            ID=case['ID'],
+            law=law_name,
+            source_file='化粧品衛生管理法.json',
         )
 
-    p = pathlib.Path('./法規及案例 Vector Stores/化妝品涉及影響生理機能或改變身體結構之詞句.json')
-    with p.open('r', encoding='utf-8') as f:
-        data = json.load(f)
-    for claim, categories in data.items():
-        for category in categories['categories']:
-            cate = category['category']
+    data = read_json('化妝品涉及影響生理機能或改變身體結構之詞句.json')
+    for _, claim_group in data.items():
+        for category in claim_group['categories']:
             prohibited_terms = ','.join(category['prohibited_terms'])
-            bad_examples.append(
-                    Document(
-                    page_content=f'prohibited_terms-{cate}:{prohibited_terms}',
-                    metadata={
-                        "ID": category["id"],
-                    }
-                    )
+            append_doc(
+                bad_examples,
+                f'prohibited_terms-{category["category"]}:{prohibited_terms}',
+                ID=category['id'],
+                source_file='化妝品涉及影響生理機能或改變身體結構之詞句.json',
             )
 
-    p = pathlib.Path('./法規及案例 Vector Stores/中藥成藥不適當共通性廣告詞句.json')
-    with p.open('r', encoding='utf-8') as f:
-        data = json.load(f)
-    data = data["inappropriate_tcm_ads"]
-    title = data["title"]
-    for categories in data["violation_categories"]:
-        terms = ','.join(categories["prohibited_terms"])
-        bad_examples.append(
-                Document(
-                    page_content=f'{title}-{categories["category"]}:{terms}',
-                    metadata={
-                        "ID":categories["id"],
-                }
-            )
+    data = read_json('中藥成藥不適當共通性廣告詞句.json')['inappropriate_tcm_ads']
+    title = data['title']
+    for category in data['violation_categories']:
+        prohibited_terms = ','.join(category['prohibited_terms'])
+        append_doc(
+            bad_examples,
+            f'{title}-{category["category"]}:{prohibited_terms}',
+            ID=category['id'],
+            source_file='中藥成藥不適當共通性廣告詞句.json',
         )
 
-    p = pathlib.Path('./法規及案例 Vector Stores/中醫藥司之中藥成藥效能、適應症語意解析及中藥廣告違規態樣釋例彙編.json')
-    with p.open('r', encoding='utf-8') as f:
-        data = json.load(f)
-    title = data["title"]
-    for category in data["categories"]:
-        cate = category["category"]
-        for example in category["examples"]:
-            bad_examples.append(
-                    Document(
-                        page_content=f'{title}-{cate}:{example["ad_content"]}',
-                        metadata={
-                            "ID":categories["id"],
-                    }
-                )
+    data = read_json('中醫藥司之中藥成藥效能、適應症語意解析及中藥廣告違規態樣釋例彙編.json')
+    title = data['title']
+    for category in data['categories']:
+        for example in category['examples']:
+            append_doc(
+                bad_examples,
+                f'{title}-{category["category"]}:{example["ad_content"]}',
+                ID=example.get('id', category.get('id')),
+                source_file='中醫藥司之中藥成藥效能、適應症語意解析及中藥廣告違規態樣釋例彙編.json',
             )
 
-
-    p = pathlib.Path('./法規及案例 Vector Stores/13項保健功效及不適當功效延申例句之參考.json')
-    with p.open('r', encoding='utf-8') as f:
-        data = json.load(f)
-    data = data["health_function_guidelines"]
-    for item in data["items"]:
-        if item["inappropriate_claims"]:
-            bad_examples.append(
-                    Document(
-                        page_content=f'{item["id"]}:{item["inappropriate_claims"]}',
-                    )
+    data = read_json('13項保健功效及不適當功效延申例句之參考.json')['health_function_guidelines']
+    for item in data['items']:
+        if item['inappropriate_claims']:
+            append_doc(
+                bad_examples,
+                f'{item["id"]}:{item["inappropriate_claims"]}',
+                ID=item['id'],
+                source_file='13項保健功效及不適當功效延申例句之參考.json',
             )
-    
-    docs = laws + good_examples + bad_examples
 
-    return docs
+    return laws + good_examples + bad_examples
 
 def preprocess(text):
     _punc = re.compile(r'[^\u4e00-\u9fffA-Za-z0-9]+')
